@@ -22,8 +22,8 @@
     p.sub { margin: 0 0 20px; font-size: 0.9rem; color: var(--muted); }
     .group { margin-bottom: 14px; }
     label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 5px; }
-    input, select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; background: #fff; color: var(--text); }
-    input:focus, select:focus { outline: none; border-color: var(--primary); }
+    input { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; background: #fff; color: var(--text); }
+    input:focus { outline: none; border-color: var(--primary); }
     button { width: 100%; padding: 11px; border: none; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: background 0.15s; }
     .btn-primary { background: var(--primary); color: #fff; margin-bottom: 10px; }
     .btn-primary:hover { background: var(--primary-hover); }
@@ -40,7 +40,7 @@
     .line.total { font-size: 1.15rem; font-weight: 700; color: var(--text); border-top: 1px solid var(--border); padding-top: 10px; margin-top: 8px; margin-bottom: 0; }
     details { margin-bottom: 14px; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
     summary { font-size: 0.85rem; font-weight: 600; cursor: pointer; color: var(--muted); }
-    .rates-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .rates-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
     .rates-grid label { font-size: 0.75rem; }
     .rates-grid input { padding: 7px; font-size: 0.85rem; }
     .attr { margin-top: 14px; font-size: 0.75rem; color: var(--muted); text-align: center; }
@@ -58,7 +58,7 @@
 
     <div class="group">
       <label for="drop">2. Drop Location</label>
-      <input id="drop" type="text" placeholder="e.g., Kolkata or Ranchi" oninput="syncDriverPayFromDrop()" />
+      <input id="drop" type="text" placeholder="e.g., Gaya, Bihar" />
     </div>
 
     <button id="fetchBtn" class="btn-primary" onclick="fetchDistance()">Auto-Fetch Road Distance</button>
@@ -67,49 +67,38 @@
     <div class="group">
       <label for="km">3. Total Kilometers (Auto-filled or Manual)</label>
       <input id="km" type="number" min="0" step="0.1" placeholder="0" oninput="calculate()" onchange="calculate()" />
-      <div id="rateTierNote" class="hint">Active rate: &#8377;25/km (&lt; 800 km) &bull; &#8377;24/km for 800+ km</div>
-    </div>
-
-    <div class="group">
-      <label for="driverPreset">4. Driver Pay Slab</label>
-      <select id="driverPreset" onchange="handleDriverPresetChange()">
-        <option value="10500" selected>Kolkata (&#8377;10,500)</option>
-        <option value="9000">Ranchi (&#8377;9,000)</option>
-        <option value="custom">Custom Driver Pay</option>
-      </select>
+      <div id="rateTierNote" class="hint">Active rate: Rs. 25/km (&lt; 800 km) &bull; Rs. 24/km for 800+ km</div>
     </div>
 
     <button class="btn-secondary" onclick="openGoogleMaps()">Verify Route on Google Maps &#8599;</button>
 
     <details>
-      <summary>Customize Rates &amp; Margin (Default: &#8377;25/km, &#8377;24/km 800+ km, 80% Margin)</summary>
+      <summary>Customize Rates &amp; Margin (Default: Rs. 25/km, Rs. 24/km 800+ km, Rs. 1,000 Driver, 80% Margin)</summary>
       <div class="rates-grid">
         <div>
-          <label for="rateUnder800">Rate &lt;800km (&#8377;)</label>
+          <label for="rateUnder800">Rate &lt;800km (Rs.)</label>
           <input id="rateUnder800" type="number" value="25" oninput="calculate()" onchange="calculate()" />
         </div>
         <div>
-          <label for="rate800Plus">Rate 800+km (&#8377;)</label>
+          <label for="rate800Plus">Rate 800+km (Rs.)</label>
           <input id="rate800Plus" type="number" value="24" oninput="calculate()" onchange="calculate()" />
+        </div>
+        <div>
+          <label for="driver">Driver Pay (Rs.)</label>
+          <input id="driver" type="number" value="1000" oninput="calculate()" onchange="calculate()" />
         </div>
         <div>
           <label for="margin">Margin (%)</label>
           <input id="margin" type="number" value="80" oninput="calculate()" onchange="calculate()" />
         </div>
       </div>
-      <div class="rates-grid" style="grid-template-columns: 1fr;">
-        <div>
-          <label for="driver">Driver Pay (&#8377;)</label>
-          <input id="driver" type="number" value="10500" oninput="handleManualDriverInput()" onchange="handleManualDriverInput()" />
-        </div>
-      </div>
     </details>
 
     <div class="summary">
-      <div class="line"><span id="distLabel">Distance Charge (km &times; &#8377;25):</span><span id="distCharge">&#8377;0</span></div>
-      <div class="line"><span>Driver Pay:</span><span id="driverCharge">&#8377;10,500</span></div>
-      <div class="line"><span>Total Expense:</span><span id="totalExpense">&#8377;10,500</span></div>
-      <div class="line total"><span>Quote to be Given:</span><span id="finalQuote">&#8377;18,900</span></div>
+      <div class="line"><span id="distLabel">Distance Charge (km &times; Rs. 25):</span><span id="distCharge">Rs. 0</span></div>
+      <div class="line"><span>Driver Pay:</span><span id="driverCharge">Rs. 1,000</span></div>
+      <div class="line"><span>Total Expense:</span><span id="totalExpense">Rs. 1,000</span></div>
+      <div class="line total"><span>Quote to be Given:</span><span id="finalQuote">Rs. 1,800</span></div>
     </div>
 
     <button class="btn-copy" onclick="copyQuote()">Copy Quote for Client</button>
@@ -119,44 +108,7 @@
   </div>
 
   <script>
-    const fmt = (n) => "\u20B9" + Math.round(n).toLocaleString("en-IN");
-
-    function syncDriverPayFromDrop() {
-      const dropVal = document.getElementById("drop").value.toLowerCase();
-      const preset = document.getElementById("driverPreset");
-      const driverInput = document.getElementById("driver");
-
-      if (dropVal.includes("ranchi")) {
-        preset.value = "9000";
-        driverInput.value = 9000;
-      } else if (dropVal.includes("kolkata")) {
-        preset.value = "10500";
-        driverInput.value = 10500;
-      }
-      calculate();
-    }
-
-    function handleDriverPresetChange() {
-      const preset = document.getElementById("driverPreset").value;
-      const driverInput = document.getElementById("driver");
-      if (preset === "10500" || preset === "9000") {
-        driverInput.value = Number(preset);
-      }
-      calculate();
-    }
-
-    function handleManualDriverInput() {
-      const val = Number(document.getElementById("driver").value);
-      const preset = document.getElementById("driverPreset");
-      if (val === 10500) {
-        preset.value = "10500";
-      } else if (val === 9000) {
-        preset.value = "9000";
-      } else {
-        preset.value = "custom";
-      }
-      calculate();
-    }
+    const fmt = (n) => "Rs. " + Math.round(n).toLocaleString("en-IN");
 
     async function geocodePhoton(place) {
       const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(place)}&limit=1`;
@@ -227,11 +179,10 @@
         const kmInput = document.getElementById("km");
         kmInput.value = km;
         kmInput.dispatchEvent(new Event("input", { bubbles: true }));
-        syncDriverPayFromDrop();
         calculate();
 
         status.className = "status success";
-        status.textContent = `Updated: ${km} km (${start.label.split(",")[0]} \u2192 ${end.label.split(",")[0]})`;
+        status.textContent = `Updated: ${km} km (${start.label.split(",")[0]} -> ${end.label.split(",")[0]})`;
       } catch (err) {
         status.className = "status error";
         status.textContent = (err && err.message) ? `${err.message} You can type km manually.` : "Could not auto-fetch distance. Type km manually.";
@@ -253,10 +204,10 @@
       const totalExp = distCost + driver;
       const quote = totalExp * (1 + margin / 100);
 
-      document.getElementById("distLabel").textContent = `Distance Charge (km \u00D7 \u20B9${activeRate}):`;
+      document.getElementById("distLabel").textContent = `Distance Charge (km x Rs. ${activeRate}):`;
       document.getElementById("rateTierNote").textContent = km >= 800
-        ? `800+ km tier active: \u20B9${rate800Plus}/km applied`
-        : `Standard tier active: \u20B9${rateUnder800}/km (\u20B9${rate800Plus}/km for 800+ km)`;
+        ? `800+ km tier active: Rs. ${rate800Plus}/km applied`
+        : `Standard tier active: Rs. ${rateUnder800}/km (Rs. ${rate800Plus}/km for 800+ km)`;
       document.getElementById("distCharge").textContent = fmt(distCost);
       document.getElementById("driverCharge").textContent = fmt(driver);
       document.getElementById("totalExpense").textContent = fmt(totalExp);
