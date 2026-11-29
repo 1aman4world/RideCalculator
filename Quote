@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ride Cost & Quote Calculator</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            900: '#312e81',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Top Navigation Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-10">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="bg-brand-600 text-white p-2 rounded-xl shadow-sm">
+                    <i data-lucide="car" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold text-slate-900 leading-tight">Ride Quote Estimator</h1>
+                    <p class="text-xs text-slate-500 hidden sm:block">Instant trip cost & client quote generator</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 text-xs font-medium bg-slate-100 text-slate-600 px-3 py-1.5 rounded-full border border-slate-200">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span>Sheet Logic Active</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-grow max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+        
+        <!-- Quick Understanding Banner -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 mb-8 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div class="flex items-start gap-3">
+                <div class="p-2 bg-amber-50 text-amber-600 rounded-xl mt-0.5 shrink-0">
+                    <i data-lucide="info" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h2 class="text-sm font-semibold text-slate-900">Pricing Formula Applied from Your Sheet</h2>
+                    <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+                        <span class="font-medium text-slate-800">Total Expense</span> = (Distance × ₹<span id="bannerRate">15</span>/km) + ₹<span id="bannerDriver">1,000</span> Driver Pay &nbsp;•&nbsp; 
+                        <span class="font-medium text-slate-800">Final Quote</span> = Total Expense + <span id="bannerMargin">80</span>% Margin
+                    </p>
+                </div>
+            </div>
+            <button id="toggleSettingsBtn" type="button" class="shrink-0 inline-flex items-center gap-2 text-xs font-semibold text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 px-3.5 py-2 rounded-xl transition-colors cursor-pointer">
+                <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                <span>Customize Rates</span>
+            </button>
+        </div>
+
+        <!-- Collapsible Rate Customization Panel -->
+        <div id="settingsPanel" class="hidden bg-white border border-slate-200 rounded-2xl p-5 mb-8 shadow-sm transition-all">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="settings-2" class="w-4 h-4 text-brand-600"></i>
+                    <h3 class="text-sm font-bold text-slate-900">Standard Rate Configuration</h3>
+                </div>
+                <button id="resetRatesBtn" type="button" class="text-xs font-medium text-slate-500 hover:text-brand-600 flex items-center gap-1 cursor-pointer">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                    Reset to Sheet Defaults
+                </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                    <label for="ratePerKmInput" class="block text-xs font-semibold text-slate-700 mb-1.5">Rate per Kilometer (₹)</label>
+                    <input type="number" id="ratePerKmInput" value="15" min="0" step="0.5"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition">
+                </div>
+                <div>
+                    <label for="driverPayInput" class="block text-xs font-semibold text-slate-700 mb-1.5">Fixed Driver Pay (₹)</label>
+                    <input type="number" id="driverPayInput" value="1000" min="0" step="50"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition">
+                </div>
+                <div>
+                    <label for="marginPercentInput" class="block text-xs font-semibold text-slate-700 mb-1.5">Profit Markup (%)</label>
+                    <input type="number" id="marginPercentInput" value="80" min="0" step="5"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition">
+                </div>
+            </div>
+        </div>
+
+        <!-- Two-Column Calculator Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            <!-- Left Column: Trip Details Input (7 cols on lg) -->
+            <div class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <i data-lucide="map-pin" class="w-5 h-5 text-brand-600"></i>
+                        Trip Details
+                    </h2>
+                    <button id="clearFormBtn" type="button" class="text-xs font-medium text-slate-400 hover:text-rose-600 transition-colors cursor-pointer">
+                        Clear All
+                    </button>
+                </div>
+
+                <div class="space-y-5">
+                    <!-- Pickup Location -->
+                    <div>
+                        <label for="pickupInput" class="block text-sm font-semibold text-slate-700 mb-1.5">Pickup Location</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-4 ring-emerald-50"></span>
+                            </div>
+                            <input type="text" id="pickupInput" placeholder="e.g., Mumbai Airport (BOM)"
+                                class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition">
+                        </div>
+                    </div>
+
+                    <!-- Drop Location -->
+                    <div>
+                        <label for="dropInput" class="block text-sm font-semibold text-slate-700 mb-1.5">Drop Location</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                                <span class="w-2.5 h-2.5 rounded-full bg-rose-500 ring-4 ring-rose-50"></span>
+                            </div>
+                            <input type="text" id="dropInput" placeholder="e.g., Pune City Center"
+                                class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition">
+                        </div>
+                    </div>
+
+                    <!-- Google Maps Helper Action -->
+                    <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5 text-xs text-slate-600">
+                            <i data-lucide="compass" class="w-4 h-4 text-brand-600 shrink-0"></i>
+                            <span>Need exact distance between pickup & drop?</span>
+                        </div>
+                        <button id="openMapsBtn" type="button" class="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 px-3 py-2 rounded-lg shadow-2xs transition cursor-pointer shrink-0">
+                            <span>Check on Google Maps</span>
+                            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+
+                    <!-- Total Kilometers -->
+                    <div class="pt-1">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="distanceInput" class="block text-sm font-semibold text-slate-700">Total Distance (Kilometers)</label>
+                            <span class="text-xs text-slate-500">Enter km from Maps</span>
+                        </div>
+                        <div class="relative">
+                            <input type="number" id="distanceInput" value="150" min="0" step="0.1" placeholder="0"
+                                class="w-full pl-4 pr-14 py-3.5 bg-slate-50 border border-slate-300 rounded-xl text-lg font-bold text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition">
+                            <div class="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none">
+                                <span class="text-sm font-bold text-slate-400">KM</span>
+                            </div>
+                        </div>
+
+                        <!-- Quick Distance Presets -->
+                        <div class="mt-3">
+                            <span class="text-xs font-medium text-slate-500 block mb-2">Quick Test Presets:</span>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" data-km="50" class="preset-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-brand-50 text-slate-700 hover:text-brand-700 border border-slate-200 hover:border-brand-200 transition cursor-pointer">
+                                    50 km (Local)
+                                </button>
+                                <button type="button" data-km="120" class="preset-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-brand-50 text-slate-700 hover:text-brand-700 border border-slate-200 hover:border-brand-200 transition cursor-pointer">
+                                    120 km (Intercity)
+                                </button>
+                                <button type="button" data-km="250" class="preset-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-brand-50 text-slate-700 hover:text-brand-700 border border-slate-200 hover:border-brand-200 transition cursor-pointer">
+                                    250 km (Outstation)
+                                </button>
+                                <button type="button" data-km="500" class="preset-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-brand-50 text-slate-700 hover:text-brand-700 border border-slate-200 hover:border-brand-200 transition cursor-pointer">
+                                    500 km (Long Haul)
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Live Itemized Quote Card (5 cols on lg) -->
+            <div class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+                <!-- Card Top Banner -->
+                <div class="bg-slate-900 text-white p-6">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Client Quote Summary</span>
+                        <span id="badgeDistance" class="text-xs font-bold bg-brand-600 text-white px-2.5 py-1 rounded-full">150 km</span>
+                    </div>
+                    
+                    <!-- Route Display -->
+                    <div class="flex items-center gap-2 text-sm font-medium text-slate-200">
+                        <span id="summaryPickup" class="truncate max-w-[42%]">Pickup Point</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4 text-brand-400 shrink-0"></i>
+                        <span id="summaryDrop" class="truncate max-w-[42%]">Drop Point</span>
+                    </div>
+                </div>
+
+                <!-- Itemized Cost Breakdown -->
+                <div class="p-6 space-y-4">
+                    <div class="space-y-3 text-sm">
+                        <!-- Distance Cost -->
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="font-medium text-slate-700">Distance Charge</p>
+                                <p class="text-xs text-slate-400"><span id="calcKmText">150</span> km × ₹<span id="calcRateText">15</span>/km</p>
+                            </div>
+                            <span id="distanceCostDisplay" class="font-semibold text-slate-900">₹2,250.00</span>
+                        </div>
+
+                        <!-- Driver Pay -->
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="font-medium text-slate-700">Driver Pay</p>
+                                <p class="text-xs text-slate-400">Standard fixed allowance</p>
+                            </div>
+                            <span id="driverPayDisplay" class="font-semibold text-slate-900">₹1,000.00</span>
+                        </div>
+
+                        <!-- Divider -->
+                        <div class="border-t border-dashed border-slate-200 my-2"></div>
+
+                        <!-- Total Expense -->
+                        <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100">
+                            <div>
+                                <p class="font-semibold text-slate-800">Total Expense</p>
+                                <p class="text-xs text-slate-500">Base operational cost</p>
+                            </div>
+                            <span id="totalExpenseDisplay" class="font-bold text-slate-900 text-base">₹3,250.00</span>
+                        </div>
+
+                        <!-- Margin / Profit -->
+                        <div class="flex items-center justify-between px-1">
+                            <div>
+                                <p class="font-medium text-emerald-700">Markup / Margin (<span id="calcMarginText">80</span>%)</p>
+                                <p class="text-xs text-slate-400">0.80 × Total Expense</p>
+                            </div>
+                            <span id="marginAmountDisplay" class="font-semibold text-emerald-600">+ ₹2,600.00</span>
+                        </div>
+                    </div>
+
+                    <!-- Final Quote Highlight Box -->
+                    <div class="bg-brand-50 border border-brand-200 rounded-2xl p-5 mt-4">
+                        <div class="flex items-baseline justify-between">
+                            <div>
+                                <p class="text-xs font-bold uppercase tracking-wider text-brand-700">Quote to be Given</p>
+                                <p class="text-xs text-brand-600/80 mt-0.5">Total Expense + Margin</p>
+                            </div>
+                            <div class="text-right">
+                                <span id="finalQuoteDisplay" class="text-2xl sm:text-3xl font-extrabold text-brand-900 tracking-tight">₹5,850.00</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="pt-2 space-y-2.5">
+                        <button id="copyQuoteBtn" type="button" class="w-full py-3.5 px-4 bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-semibold text-sm rounded-xl shadow-sm flex items-center justify-center gap-2 transition cursor-pointer">
+                            <i data-lucide="copy" class="w-4 h-4"></i>
+                            <span>Copy Quote for Client</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Custom Toast Notification (Replaces alert) -->
+    <div id="toastNotification" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-medium border border-slate-700">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+            <span id="toastMessage">Quote copied to clipboard!</span>
+        </div>
+    </div>
+
+    <!-- Application Logic -->
+    <script>
+        // Initialize Lucide Icons
+        lucide.createIcons();
+
+        // DOM Elements
+        const pickupInput = document.getElementById('pickupInput');
+        const dropInput = document.getElementById('dropInput');
+        const distanceInput = document.getElementById('distanceInput');
+
+        // Rate Inputs
+        const ratePerKmInput = document.getElementById('ratePerKmInput');
+        const driverPayInput = document.getElementById('driverPayInput');
+        const marginPercentInput = document.getElementById('marginPercentInput');
+
+        // UI Display Elements
+        const summaryPickup = document.getElementById('summaryPickup');
+        const summaryDrop = document.getElementById('summaryDrop');
+        const badgeDistance = document.getElementById('badgeDistance');
+
+        const calcKmText = document.getElementById('calcKmText');
+        const calcRateText = document.getElementById('calcRateText');
+        const calcMarginText = document.getElementById('calcMarginText');
+
+        const bannerRate = document.getElementById('bannerRate');
+        const bannerDriver = document.getElementById('bannerDriver');
+        const bannerMargin = document.getElementById('bannerMargin');
+
+        const distanceCostDisplay = document.getElementById('distanceCostDisplay');
+        const driverPayDisplay = document.getElementById('driverPayDisplay');
+        const totalExpenseDisplay = document.getElementById('totalExpenseDisplay');
+        const marginAmountDisplay = document.getElementById('marginAmountDisplay');
+        const finalQuoteDisplay = document.getElementById('finalQuoteDisplay');
+
+        // Buttons & Panels
+        const toggleSettingsBtn = document.getElementById('toggleSettingsBtn');
+        const settingsPanel = document.getElementById('settingsPanel');
+        const resetRatesBtn = document.getElementById('resetRatesBtn');
+        const clearFormBtn = document.getElementById('clearFormBtn');
+        const openMapsBtn = document.getElementById('openMapsBtn');
+        const copyQuoteBtn = document.getElementById('copyQuoteBtn');
+        const presetBtns = document.querySelectorAll('.preset-btn');
+
+        // Currency Formatter (INR style with clean decimals)
+        const formatCurrency = (amount) => {
+            return '₹' + amount.toLocaleString('en-IN', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        };
+
+        // Main Calculation Function
+        function calculateQuote() {
+            try {
+                // Parse inputs safely
+                const distance = Math.max(0, parseFloat(distanceInput.value) || 0);
+                const ratePerKm = Math.max(0, parseFloat(ratePerKmInput.value) || 0);
+                const driverPay = Math.max(0, parseFloat(driverPayInput.value) || 0);
+                const marginPercent = Math.max(0, parseFloat(marginPercentInput.value) || 0);
+
+                // Core Spreadsheet Formulas:
+                // 1. Distance Cost = Total Kilometers * Rate per Kilometre (default 15)
+                const distanceCost = distance * ratePerKm;
+
+                // 2. Total Expense = Distance Cost + Driver Pay (default 1000)
+                const totalExpense = distanceCost + driverPay;
+
+                // 3. Margin / Profit = (Margin % / 100) * Total Expense (default 80%)
+                const marginAmount = totalExpense * (marginPercent / 100);
+
+                // 4. Quote to be Given = Total Expense + Margin Amount
+                const finalQuote = totalExpense + marginAmount;
+
+                // Update Route & Distance Badges
+                const pickupVal = pickupInput.value.trim();
+                const dropVal = dropInput.value.trim();
+
+                summaryPickup.textContent = pickupVal || 'Pickup Location';
+                summaryDrop.textContent = dropVal || 'Drop Location';
+                badgeDistance.textContent = `${distance} km`;
+
+                // Update Formula Labels
+                calcKmText.textContent = distance;
+                calcRateText.textContent = ratePerKm;
+                calcMarginText.textContent = marginPercent;
+
+                bannerRate.textContent = ratePerKm;
+                bannerDriver.textContent = driverPay.toLocaleString('en-IN');
+                bannerMargin.textContent = marginPercent;
+
+                // Update Currency Figures
+                distanceCostDisplay.textContent = formatCurrency(distanceCost);
+                driverPayDisplay.textContent = formatCurrency(driverPay);
+                totalExpenseDisplay.textContent = formatCurrency(totalExpense);
+                marginAmountDisplay.textContent = `+ ${formatCurrency(marginAmount)}`;
+                finalQuoteDisplay.textContent = formatCurrency(finalQuote);
+
+            } catch (error) {
+                console.error('Calculation error:', error);
+            }
+        }
+
+        // Show Custom Toast Notification
+        let toastTimeout;
+        function showToast(message) {
+            const toast = document.getElementById('toastNotification');
+            const toastMsg = document.getElementById('toastMessage');
+            toastMsg.textContent = message;
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // Event Listeners for Live Updates
+        [pickupInput, dropInput, distanceInput, ratePerKmInput, driverPayInput, marginPercentInput].forEach(input => {
+            input.addEventListener('input', calculateQuote);
+        });
+
+        // Toggle Settings Panel
+        toggleSettingsBtn.addEventListener('click', () => {
+            settingsPanel.classList.toggle('hidden');
+        });
+
+        // Reset Rates to Sheet Defaults
+        resetRatesBtn.addEventListener('click', () => {
+            ratePerKmInput.value = 15;
+            driverPayInput.value = 1000;
+            marginPercentInput.value = 80;
+            calculateQuote();
+            showToast('Rates reset to default sheet values');
+        });
+
+        // Clear Trip Form
+        clearFormBtn.addEventListener('click', () => {
+            pickupInput.value = '';
+            dropInput.value = '';
+            distanceInput.value = '';
+            calculateQuote();
+            pickupInput.focus();
+        });
+
+        // Preset Distance Buttons
+        presetBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                distanceInput.value = btn.getAttribute('data-km');
+                calculateQuote();
+            });
+        });
+
+        // Open Google Maps with prefilled route if available
+        openMapsBtn.addEventListener('click', () => {
+            const origin = encodeURIComponent(pickupInput.value.trim());
+            const destination = encodeURIComponent(dropInput.value.trim());
+            let mapsUrl = 'https://www.google.com/maps/dir/';
+            if (origin || destination) {
+                mapsUrl += `${origin}/${destination}`;
+            }
+            window.open(mapsUrl, '_blank', 'noopener,noreferrer');
+        });
+
+        // Copy Formatted Quote to Clipboard (Using execCommand fallback for iframe safety)
+        copyQuoteBtn.addEventListener('click', () => {
+            const pickup = pickupInput.value.trim() || 'Not specified';
+            const drop = dropInput.value.trim() || 'Not specified';
+            const distance = parseFloat(distanceInput.value) || 0;
+            const finalQuote = finalQuoteDisplay.textContent;
+
+            const quoteText = [
+                `🚖 *RIDE QUOTE ESTIMATE*`,
+                `• *Pickup:* ${pickup}`,
+                `• *Drop:* ${drop}`,
+                `• *Total Distance:* ${distance} km`,
+                `• *Estimated Quote:* ${finalQuote}`,
+                ``,
+                `_Thank you for choosing our service!_`
+            ].join('\n');
+
+            // Create temporary textarea to execute copy safely inside iFrames
+            const tempTextArea = document.createElement('textarea');
+            tempTextArea.value = quoteText;
+            tempTextArea.style.position = 'fixed';
+            tempTextArea.style.left = '-9999px';
+            document.body.appendChild(tempTextArea);
+            tempTextArea.select();
+
+            try {
+                document.execCommand('copy');
+                showToast('Client quote copied to clipboard!');
+            } catch (err) {
+                showToast('Unable to copy automatically. Please copy manually.');
+            } finally {
+                document.body.removeChild(tempTextArea);
+            }
+        });
+
+        // Initial Calculation on Page Load
+        window.addEventListener('DOMContentLoaded', () => {
+            calculateQuote();
+        });
+    </script>
+</body>
+</html>
