@@ -24,8 +24,6 @@
     label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 5px; }
     input { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; }
     input:focus { outline: none; border-color: var(--primary); }
-    .row { display: flex; gap: 10px; }
-    .row > div { flex: 1; }
     button { width: 100%; padding: 11px; border: none; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: background 0.15s; }
     .btn-primary { background: var(--primary); color: #fff; margin-bottom: 10px; }
     .btn-primary:hover { background: var(--primary-hover); }
@@ -33,7 +31,7 @@
     .btn-secondary { background: #eef2ff; color: var(--primary); margin-bottom: 16px; font-size: 0.85rem; padding: 9px; }
     .btn-copy { background: var(--accent); color: #fff; margin-top: 14px; }
     .btn-copy:hover { background: #0b8043; }
-    .status { font-size: 0.83rem; margin: -4px 0 12px; min-height: 18px; color: var(--muted); }
+    .status { font-size: 0.82rem; margin: -2px 0 12px; min-height: 18px; color: var(--muted); line-height: 1.35; }
     .status.error { color: #dc2626; }
     .status.success { color: #0f9d58; }
     .summary { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-top: 10px; }
@@ -54,12 +52,12 @@
 
     <div class="group">
       <label for="pickup">1. Pickup From</label>
-      <input id="pickup" type="text" placeholder="e.g., Patna Junction, Patna" />
+      <input id="pickup" type="text" placeholder="e.g., Patna Junction, Bihar" />
     </div>
 
     <div class="group">
       <label for="drop">2. Drop Location</label>
-      <input id="drop" type="text" placeholder="e.g., Gaya Airport, Gaya" />
+      <input id="drop" type="text" placeholder="e.g., Gaya, Bihar" />
     </div>
 
     <button id="fetchBtn" class="btn-primary" onclick="fetchDistance()">Auto-Fetch Road Distance</button>
@@ -100,19 +98,44 @@
     <button class="btn-copy" onclick="copyQuote()">Copy Quote for Client</button>
     <div id="copyStatus" class="status" style="text-align:center; margin-top:6px;"></div>
 
-    <div class="attr">Map data © OpenStreetMap contributors | Routing by OSRM</div>
+    <div class="attr">Map data © OpenStreetMap contributors | Geocoding: Photon & Nominatim | Routing: OSRM</div>
   </div>
 
   <script>
     const fmt = (n) => "₹" + Math.round(n).toLocaleString("en-IN");
 
-    async function geocode(place) {
-      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(place)}`;
-      const res = await fetch(url, { headers: { "Accept-Language": "en" } });
-      if (!res.ok) throw new Error("Location lookup failed");
+    async function geocodePhoton(place) {
+      const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(place)}&limit=1`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Photon lookup failed");
       const data = await res.json();
-      if (!data.length) throw new Error(`Could not find "${place}". Try adding city/state.`);
-      return { lat: data[0].lat, lon: data[0].lon, name: data[0].display_name };
+      if (!data.features || !data.features.length) return null;
+      const feat = data.features[0];
+      const [lon, lat] = feat.geometry.coordinates;
+      const p = feat.properties || {};
+      const label = [p.name, p.city || p.district, p.state, p.country].filter(Boolean).join(", ");
+      return { lat, lon, label: label || place };
+    }
+
+    async function geocodeNominatim(place) {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(place)}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Nominatim lookup failed");
+      const data = await res.json();
+      if (!data.length) return null;
+      return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon), label: data[0].display_name };
+    }
+
+    async function geocode(place) {
+      try {
+        const p = await geocodePhoton(place);
+        if (p) return p;
+      } catch (_) {}
+
+      const n = await geocodeNominatim(place);
+      if (n) return n;
+
+      throw new Error(`Could not find "${place}". Try adding city & state.`);
     }
 
     async function fetchDistance() {
@@ -130,33 +153,33 @@
       btn.disabled = true;
       btn.textContent = "Fetching distance...";
       status.className = "status";
-      status.textContent = "Looking up locations on OpenStreetMap...";
+      status.textContent = "Finding coordinates...";
 
       try {
         const start = await geocode(pickup);
-        // Polite 1-second delay to respect Nominatim's 1 req/sec usage limit
-        await new Promise((r) => setTimeout(r, 1050));
         const end = await geocode(drop);
 
-        status.textContent = "Calculating driving route...";
+        status.textContent = "Calculating driving distance via OSRM...";
         const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${start.lon},${start.lat};${end.lon},${end.lat}?overview=false`;
         const routeRes = await fetch(osrmUrl);
-        if (!routeRes.ok) throw new Error("Routing service unavailable");
+        if (!routeRes.ok) throw new Error("OSRM routing service did not respond.");
         const routeData = await routeRes.json();
 
-        if (routeData.code !== "Ok" || !routeData.routes.length) {
-          throw new Error("No driving route found between these points.");
+        if (routeData.code !== "Ok" || !routeData.routes || !routeData.routes.length) {
+          throw new Error("No driving route found between these two locations.");
         }
 
-        const km = (routeData.routes[0].distance / 1000).toFixed(1);
-        document.getElementById("km").value = km;
+        const km = Number((routeData.routes[0].distance / 1000).toFixed(1));
+        const kmInput = document.getElementById("km");
+        kmInput.value = km;
+        kmInput.dispatchEvent(new Event("input", { bubbles: true }));
         calculate();
 
         status.className = "status success";
-        status.textContent = `Route found: ${km} km`;
+        status.textContent = `Updated: ${km} km (${start.label.split(",")[0]} → ${end.label.split(",")[0]})`;
       } catch (err) {
         status.className = "status error";
-        status.textContent = err.message || "Could not fetch distance. Enter km manually.";
+        status.textContent = (err && err.message) ? `${err.message} You can type km manually.` : "Could not auto-fetch distance. Type km manually.";
       } finally {
         btn.disabled = false;
         btn.textContent = "Auto-Fetch Road Distance";
