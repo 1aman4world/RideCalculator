@@ -65,7 +65,7 @@
 
     <div class="group">
       <label for="km">3. Total Kilometers (Auto-filled or Manual)</label>
-      <input id="km" type="number" min="0" step="0.1" placeholder="0" oninput="calculate()" />
+      <input id="km" type="number" min="0" step="0.1" placeholder="0" oninput="calculate()" onchange="calculate()" />
     </div>
 
     <button class="btn-secondary" onclick="openGoogleMaps()">Verify Route on Google Maps ↗</button>
@@ -75,15 +75,15 @@
       <div class="rates-grid">
         <div>
           <label for="rate">Rate / km (₹)</label>
-          <input id="rate" type="number" value="15" oninput="calculate()" />
+          <input id="rate" type="number" value="15" oninput="calculate()" onchange="calculate()" />
         </div>
         <div>
           <label for="driver">Driver Pay (₹)</label>
-          <input id="driver" type="number" value="1000" oninput="calculate()" />
+          <input id="driver" type="number" value="1000" oninput="calculate()" onchange="calculate()" />
         </div>
         <div>
           <label for="margin">Margin (%)</label>
-          <input id="margin" type="number" value="80" oninput="calculate()" />
+          <input id="margin" type="number" value="80" oninput="calculate()" onchange="calculate()" />
         </div>
       </div>
     </details>
