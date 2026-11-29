@@ -4,9 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Ride Cost & Quote Calculator</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #f4f6f9;
@@ -18,7 +15,7 @@
       --muted: #6b7280;
       --border: #e5e7eb;
     }
-    * { box-sizing: border-box; font-family: 'Noto Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); display: flex; justify-content: center; }
     .container { width: 100%; max-width: 480px; background: var(--card); border-radius: 14px; padding: 24px; box-shadow: 0 4px 20px rgba(0,0,0,0.06); }
     h1 { font-size: 1.35rem; margin: 0 0 6px; }
@@ -39,3 +36,258 @@
     .status.success { color: #0f9d58; }
     .hint { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
     .summary { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-top: 10px; }
+    .line { display: flex; justify-content: space-between; font-size: 0.92rem; margin-bottom: 8px; color: var(--muted); }
+    .line.total { font-size: 1.15rem; font-weight: 700; color: var(--text); border-top: 1px solid var(--border); padding-top: 10px; margin-top: 8px; margin-bottom: 0; }
+    details { margin-bottom: 14px; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+    summary { font-size: 0.85rem; font-weight: 600; cursor: pointer; color: var(--muted); }
+    .rates-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .rates-grid label { font-size: 0.75rem; }
+    .rates-grid input { padding: 7px; font-size: 0.85rem; }
+    .attr { margin-top: 14px; font-size: 0.75rem; color: var(--muted); text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Ride Cost &amp; Quote Calculator</h1>
+    <p class="sub">Auto-fetch driving distance &amp; calculate instant client quotes</p>
+
+    <div class="group">
+      <label for="pickup">1. Pickup From</label>
+      <input id="pickup" type="text" placeholder="e.g., Patna Junction, Bihar" />
+    </div>
+
+    <div class="group">
+      <label for="drop">2. Drop Location</label>
+      <input id="drop" type="text" placeholder="e.g., Kolkata or Ranchi" oninput="syncDriverPayFromDrop()" />
+    </div>
+
+    <button id="fetchBtn" class="btn-primary" onclick="fetchDistance()">Auto-Fetch Road Distance</button>
+    <div id="status" class="status"></div>
+
+    <div class="group">
+      <label for="km">3. Total Kilometers (Auto-filled or Manual)</label>
+      <input id="km" type="number" min="0" step="0.1" placeholder="0" oninput="calculate()" onchange="calculate()" />
+      <div id="rateTierNote" class="hint">Active rate: &#8377;25/km (&lt; 800 km) &bull; &#8377;24/km for 800+ km</div>
+    </div>
+
+    <div class="group">
+      <label for="driverPreset">4. Driver Pay Slab</label>
+      <select id="driverPreset" onchange="handleDriverPresetChange()">
+        <option value="10500" selected>Kolkata (&#8377;10,500)</option>
+        <option value="9000">Ranchi (&#8377;9,000)</option>
+        <option value="custom">Custom Driver Pay</option>
+      </select>
+    </div>
+
+    <button class="btn-secondary" onclick="openGoogleMaps()">Verify Route on Google Maps &#8599;</button>
+
+    <details>
+      <summary>Customize Rates &amp; Margin (Default: &#8377;25/km, &#8377;24/km 800+ km, 80% Margin)</summary>
+      <div class="rates-grid">
+        <div>
+          <label for="rateUnder800">Rate &lt;800km (&#8377;)</label>
+          <input id="rateUnder800" type="number" value="25" oninput="calculate()" onchange="calculate()" />
+        </div>
+        <div>
+          <label for="rate800Plus">Rate 800+km (&#8377;)</label>
+          <input id="rate800Plus" type="number" value="24" oninput="calculate()" onchange="calculate()" />
+        </div>
+        <div>
+          <label for="margin">Margin (%)</label>
+          <input id="margin" type="number" value="80" oninput="calculate()" onchange="calculate()" />
+        </div>
+      </div>
+      <div class="rates-grid" style="grid-template-columns: 1fr;">
+        <div>
+          <label for="driver">Driver Pay (&#8377;)</label>
+          <input id="driver" type="number" value="10500" oninput="handleManualDriverInput()" onchange="handleManualDriverInput()" />
+        </div>
+      </div>
+    </details>
+
+    <div class="summary">
+      <div class="line"><span id="distLabel">Distance Charge (km &times; &#8377;25):</span><span id="distCharge">&#8377;0</span></div>
+      <div class="line"><span>Driver Pay:</span><span id="driverCharge">&#8377;10,500</span></div>
+      <div class="line"><span>Total Expense:</span><span id="totalExpense">&#8377;10,500</span></div>
+      <div class="line total"><span>Quote to be Given:</span><span id="finalQuote">&#8377;18,900</span></div>
+    </div>
+
+    <button class="btn-copy" onclick="copyQuote()">Copy Quote for Client</button>
+    <div id="copyStatus" class="status" style="text-align:center; margin-top:6px;"></div>
+
+    <div class="attr">Map data &copy; OpenStreetMap contributors | Geocoding: Photon &amp; Nominatim | Routing: OSRM</div>
+  </div>
+
+  <script>
+    const fmt = (n) => "\u20B9" + Math.round(n).toLocaleString("en-IN");
+
+    function syncDriverPayFromDrop() {
+      const dropVal = document.getElementById("drop").value.toLowerCase();
+      const preset = document.getElementById("driverPreset");
+      const driverInput = document.getElementById("driver");
+
+      if (dropVal.includes("ranchi")) {
+        preset.value = "9000";
+        driverInput.value = 9000;
+      } else if (dropVal.includes("kolkata")) {
+        preset.value = "10500";
+        driverInput.value = 10500;
+      }
+      calculate();
+    }
+
+    function handleDriverPresetChange() {
+      const preset = document.getElementById("driverPreset").value;
+      const driverInput = document.getElementById("driver");
+      if (preset === "10500" || preset === "9000") {
+        driverInput.value = Number(preset);
+      }
+      calculate();
+    }
+
+    function handleManualDriverInput() {
+      const val = Number(document.getElementById("driver").value);
+      const preset = document.getElementById("driverPreset");
+      if (val === 10500) {
+        preset.value = "10500";
+      } else if (val === 9000) {
+        preset.value = "9000";
+      } else {
+        preset.value = "custom";
+      }
+      calculate();
+    }
+
+    async function geocodePhoton(place) {
+      const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(place)}&limit=1`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Photon lookup failed");
+      const data = await res.json();
+      if (!data.features || !data.features.length) return null;
+      const feat = data.features[0];
+      const [lon, lat] = feat.geometry.coordinates;
+      const p = feat.properties || {};
+      const label = [p.name, p.city || p.district, p.state, p.country].filter(Boolean).join(", ");
+      return { lat, lon, label: label || place };
+    }
+
+    async function geocodeNominatim(place) {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(place)}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Nominatim lookup failed");
+      const data = await res.json();
+      if (!data.length) return null;
+      return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon), label: data[0].display_name };
+    }
+
+    async function geocode(place) {
+      try {
+        const p = await geocodePhoton(place);
+        if (p) return p;
+      } catch (_) {}
+
+      const n = await geocodeNominatim(place);
+      if (n) return n;
+
+      throw new Error(`Could not find "${place}". Try adding city & state.`);
+    }
+
+    async function fetchDistance() {
+      const pickup = document.getElementById("pickup").value.trim();
+      const drop = document.getElementById("drop").value.trim();
+      const status = document.getElementById("status");
+      const btn = document.getElementById("fetchBtn");
+
+      if (!pickup || !drop) {
+        status.className = "status error";
+        status.textContent = "Please enter both Pickup and Drop locations.";
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Fetching distance...";
+      status.className = "status";
+      status.textContent = "Finding coordinates...";
+
+      try {
+        const start = await geocode(pickup);
+        const end = await geocode(drop);
+
+        status.textContent = "Calculating driving distance via OSRM...";
+        const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${start.lon},${start.lat};${end.lon},${end.lat}?overview=false`;
+        const routeRes = await fetch(osrmUrl);
+        if (!routeRes.ok) throw new Error("OSRM routing service did not respond.");
+        const routeData = await routeRes.json();
+
+        if (routeData.code !== "Ok" || !routeData.routes || !routeData.routes.length) {
+          throw new Error("No driving route found between these two locations.");
+        }
+
+        const km = Number((routeData.routes[0].distance / 1000).toFixed(1));
+        const kmInput = document.getElementById("km");
+        kmInput.value = km;
+        kmInput.dispatchEvent(new Event("input", { bubbles: true }));
+        syncDriverPayFromDrop();
+        calculate();
+
+        status.className = "status success";
+        status.textContent = `Updated: ${km} km (${start.label.split(",")[0]} \u2192 ${end.label.split(",")[0]})`;
+      } catch (err) {
+        status.className = "status error";
+        status.textContent = (err && err.message) ? `${err.message} You can type km manually.` : "Could not auto-fetch distance. Type km manually.";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Auto-Fetch Road Distance";
+      }
+    }
+
+    function calculate() {
+      const km = parseFloat(document.getElementById("km").value) || 0;
+      const rateUnder800 = parseFloat(document.getElementById("rateUnder800").value) || 0;
+      const rate800Plus = parseFloat(document.getElementById("rate800Plus").value) || 0;
+      const activeRate = km >= 800 ? rate800Plus : rateUnder800;
+      const driver = parseFloat(document.getElementById("driver").value) || 0;
+      const margin = parseFloat(document.getElementById("margin").value) || 0;
+
+      const distCost = km * activeRate;
+      const totalExp = distCost + driver;
+      const quote = totalExp * (1 + margin / 100);
+
+      document.getElementById("distLabel").textContent = `Distance Charge (km \u00D7 \u20B9${activeRate}):`;
+      document.getElementById("rateTierNote").textContent = km >= 800
+        ? `800+ km tier active: \u20B9${rate800Plus}/km applied`
+        : `Standard tier active: \u20B9${rateUnder800}/km (\u20B9${rate800Plus}/km for 800+ km)`;
+      document.getElementById("distCharge").textContent = fmt(distCost);
+      document.getElementById("driverCharge").textContent = fmt(driver);
+      document.getElementById("totalExpense").textContent = fmt(totalExp);
+      document.getElementById("finalQuote").textContent = fmt(quote);
+    }
+
+    function openGoogleMaps() {
+      const pickup = encodeURIComponent(document.getElementById("pickup").value.trim());
+      const drop = encodeURIComponent(document.getElementById("drop").value.trim());
+      const url = pickup && drop
+        ? `https://www.google.com/maps/dir/?api=1&origin=${pickup}&destination=${drop}&travelmode=driving`
+        : "https://www.google.com/maps";
+      window.open(url, "_blank");
+    }
+
+    function copyQuote() {
+      const pickup = document.getElementById("pickup").value.trim() || "Pickup Point";
+      const drop = document.getElementById("drop").value.trim() || "Drop Point";
+      const km = document.getElementById("km").value || "0";
+      const quote = document.getElementById("finalQuote").textContent;
+
+      const msg = `*Ride Quote Estimate*\n- *From:* ${pickup}\n- *To:* ${drop}\n- *Est. Distance:* ${km} km\n- *Total Fare:* ${quote}\n\nReply to confirm your booking!`;
+      navigator.clipboard.writeText(msg).then(() => {
+        const cs = document.getElementById("copyStatus");
+        cs.className = "status success";
+        cs.textContent = "Copied! Ready to paste in WhatsApp.";
+        setTimeout(() => (cs.textContent = ""), 3000);
+      });
+    }
+
+    calculate();
+  </script>
+</body>
+</html>
