@@ -4,229 +4,941 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Ride Cost & Quote Calculator</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Leaflet CSS & JS (via jsdelivr CDN) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              200: '#c7d2fe',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              800: '#3730a3',
+              900: '#312e81',
+            },
+          },
+        },
+      },
+    };
+  </script>
   <style>
-    :root {
-      --bg: #f4f6f9;
-      --card: #ffffff;
-      --primary: #1a73e8;
-      --primary-hover: #1557b0;
-      --accent: #0f9d58;
-      --text: #1f2937;
-      --muted: #6b7280;
-      --border: #e5e7eb;
+    /* Ensure Leaflet map renders cleanly inside tabbed containers */
+    #mapContainer {
+      height: 340px;
+      width: 100%;
+      z-index: 1;
     }
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); display: flex; justify-content: center; }
-    .container { width: 100%; max-width: 480px; background: var(--card); border-radius: 14px; padding: 24px; box-shadow: 0 4px 20px rgba(0,0,0,0.06); }
-    h1 { font-size: 1.35rem; margin: 0 0 6px; }
-    p.sub { margin: 0 0 20px; font-size: 0.9rem; color: var(--muted); }
-    .group { margin-bottom: 14px; }
-    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 5px; }
-    input { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; }
-    input:focus { outline: none; border-color: var(--primary); }
-    button { width: 100%; padding: 11px; border: none; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: background 0.15s; }
-    .btn-primary { background: var(--primary); color: #fff; margin-bottom: 10px; }
-    .btn-primary:hover { background: var(--primary-hover); }
-    .btn-primary:disabled { background: #93c5fd; cursor: not-allowed; }
-    .btn-secondary { background: #eef2ff; color: var(--primary); margin-bottom: 16px; font-size: 0.85rem; padding: 9px; }
-    .btn-copy { background: var(--accent); color: #fff; margin-top: 14px; }
-    .btn-copy:hover { background: #0b8043; }
-    .status { font-size: 0.82rem; margin: -2px 0 12px; min-height: 18px; color: var(--muted); line-height: 1.35; }
-    .status.error { color: #dc2626; }
-    .status.success { color: #0f9d58; }
-    .summary { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-top: 10px; }
-    .line { display: flex; justify-content: space-between; font-size: 0.92rem; margin-bottom: 8px; color: var(--muted); }
-    .line.total { font-size: 1.15rem; font-weight: 700; color: var(--text); border-top: 1px solid var(--border); padding-top: 10px; margin-top: 8px; margin-bottom: 0; }
-    details { margin-bottom: 14px; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
-    summary { font-size: 0.85rem; font-weight: 600; cursor: pointer; color: var(--muted); }
-    .rates-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
-    .rates-grid label { font-size: 0.75rem; }
-    .rates-grid input { padding: 7px; font-size: 0.85rem; }
-    .attr { margin-top: 14px; font-size: 0.75rem; color: var(--muted); text-align: center; }
+    @media (min-width: 768px) {
+      #mapContainer {
+        height: 400px;
+      }
+    }
   </style>
 </head>
-<body>
-  <div class="container">
-    <h1>Ride Cost & Quote Calculator</h1>
-    <p class="sub">Auto-fetch driving distance & calculate instant client quotes</p>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
 
-    <div class="group">
-      <label for="pickup">1. Pickup From</label>
-      <input id="pickup" type="text" placeholder="e.g., Patna Junction, Bihar" />
-    </div>
-
-    <div class="group">
-      <label for="drop">2. Drop Location</label>
-      <input id="drop" type="text" placeholder="e.g., Gaya, Bihar" />
-    </div>
-
-    <button id="fetchBtn" class="btn-primary" onclick="fetchDistance()">Auto-Fetch Road Distance</button>
-    <div id="status" class="status"></div>
-
-    <div class="group">
-      <label for="km">3. Total Kilometers (Auto-filled or Manual)</label>
-      <input id="km" type="number" min="0" step="0.1" placeholder="0" oninput="calculate()" onchange="calculate()" />
-    </div>
-
-    <button class="btn-secondary" onclick="openGoogleMaps()">Verify Route on Google Maps ↗</button>
-
-    <details>
-      <summary>Customize Rates (Sheet Defaults: ₹15/km, ₹1000 Driver, 80% Margin)</summary>
-      <div class="rates-grid">
-        <div>
-          <label for="rate">Rate / km (₹)</label>
-          <input id="rate" type="number" value="15" oninput="calculate()" onchange="calculate()" />
+  <!-- Top Navigation Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="bg-brand-600 text-white p-2 rounded-xl shadow-sm">
+          <i data-lucide="car" class="w-5 h-5"></i>
         </div>
         <div>
-          <label for="driver">Driver Pay (₹)</label>
-          <input id="driver" type="number" value="1000" oninput="calculate()" onchange="calculate()" />
-        </div>
-        <div>
-          <label for="margin">Margin (%)</label>
-          <input id="margin" type="number" value="80" oninput="calculate()" onchange="calculate()" />
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">Ride Cost & Quote Calculator</h1>
+          <p class="text-xs text-slate-500 hidden sm:block">Map distance lookup & instant ride quote estimator</p>
         </div>
       </div>
-    </details>
+      <div class="flex items-center gap-2 text-xs font-medium bg-slate-100 text-slate-700 px-3 py-1.5 rounded-full border border-slate-200">
+        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+        <span>₹15/km • ₹1,000 Driver • 80% Margin</span>
+      </div>
+    </div>
+  </header>
 
-    <div class="summary">
-      <div class="line"><span>Distance Charge (km × rate):</span><span id="distCharge">₹0</span></div>
-      <div class="line"><span>Driver Pay:</span><span id="driverCharge">₹1,000</span></div>
-      <div class="line"><span>Total Expense:</span><span id="totalExpense">₹1,000</span></div>
-      <div class="line total"><span>Quote to be Given:</span><span id="finalQuote">₹1,800</span></div>
+  <!-- Main Workspace -->
+  <main class="flex-grow max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- Main Tab Switcher -->
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+      <div class="inline-flex bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs" role="tablist" aria-label="Calculator Tabs">
+        <button
+          id="tabQuoteBtn"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          onclick="switchTab('quote')"
+          class="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer bg-brand-600 text-white shadow-xs"
+        >
+          <i data-lucide="calculator" class="w-4 h-4"></i>
+          <span>Quote Calculator</span>
+        </button>
+        <button
+          id="tabDistanceBtn"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          onclick="switchTab('distance')"
+          class="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+        >
+          <i data-lucide="map" class="w-4 h-4"></i>
+          <span>Calculate Distance</span>
+        </button>
+      </div>
+
+      <div id="activeRoutePill" class="text-xs font-medium text-slate-600 bg-white border border-slate-200 px-3.5 py-2 rounded-xl shadow-2xs hidden sm:flex items-center gap-2">
+        <i data-lucide="route" class="w-4 h-4 text-brand-600"></i>
+        <span id="routePillText">No route selected yet</span>
+      </div>
     </div>
 
-    <button class="btn-copy" onclick="copyQuote()">Copy Quote for Client</button>
-    <div id="copyStatus" class="status" style="text-align:center; margin-top:6px;"></div>
+    <!-- ==================== TAB 1: QUOTE CALCULATOR ==================== -->
+    <section id="panelQuote" aria-labelledby="tabQuoteBtn" class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
 
-    <div class="attr">Map data © OpenStreetMap contributors | Geocoding: Photon & Nominatim | Routing: OSRM</div>
+      <!-- Left: Inputs & Rates (7 cols) -->
+      <div class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm space-y-5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <i data-lucide="file-spreadsheet" class="w-5 h-5 text-brand-600"></i>
+            Trip & Pricing Inputs
+          </h2>
+          <button
+            type="button"
+            onclick="switchTab('distance')"
+            class="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 px-3 py-1.5 rounded-xl transition cursor-pointer"
+          >
+            <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+            <span>Pick from Map</span>
+          </button>
+        </div>
+
+        <!-- Pickup From -->
+        <div>
+          <label for="quotePickup" class="block text-sm font-semibold text-slate-700 mb-1.5">Pickup From</label>
+          <div class="relative">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-4 ring-emerald-50 absolute left-3.5 top-1/2 -translate-y-1/2"></span>
+            <input
+              id="quotePickup"
+              type="text"
+              placeholder="e.g., Patna Junction, Bihar"
+              oninput="syncRoutePill(); updateQuotePreviewRoute();"
+              class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition"
+            />
+          </div>
+        </div>
+
+        <!-- Drop Location -->
+        <div>
+          <label for="quoteDrop" class="block text-sm font-semibold text-slate-700 mb-1.5">Drop Location</label>
+          <div class="relative">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 ring-4 ring-rose-50 absolute left-3.5 top-1/2 -translate-y-1/2"></span>
+            <input
+              id="quoteDrop"
+              type="text"
+              placeholder="e.g., Gaya, Bihar"
+              oninput="syncRoutePill(); updateQuotePreviewRoute();"
+              class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition"
+            />
+          </div>
+        </div>
+
+        <!-- Total Kilometers -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="quoteKm" class="block text-sm font-semibold text-slate-700">Total Kilometers</label>
+            <span class="text-xs text-slate-500">Enter manually or import from map</span>
+          </div>
+          <div class="relative">
+            <input
+              id="quoteKm"
+              type="number"
+              min="0"
+              step="0.1"
+              placeholder="0"
+              oninput="calculateQuote()"
+              onchange="calculateQuote()"
+              class="w-full pl-4 pr-14 py-3.5 bg-slate-50 border border-slate-300 rounded-xl text-lg font-bold text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition"
+            />
+            <span class="text-sm font-bold text-slate-400 absolute right-4 top-1/2 -translate-y-1/2">KM</span>
+          </div>
+        </div>
+
+        <!-- Customizable Rates -->
+        <div class="pt-3 border-t border-slate-100">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Customizable Rates</span>
+            <button
+              type="button"
+              onclick="resetSheetDefaults()"
+              class="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-brand-600 transition cursor-pointer"
+            >
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+              <span>Reset Defaults</span>
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div>
+              <label for="ratePerKm" class="block text-xs font-semibold text-slate-700 mb-1">Rate / km (₹)</label>
+              <input
+                id="ratePerKm"
+                type="number"
+                min="0"
+                step="0.5"
+                value="15"
+                oninput="calculateQuote()"
+                onchange="calculateQuote()"
+                class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition"
+              />
+            </div>
+            <div>
+              <label for="driverPay" class="block text-xs font-semibold text-slate-700 mb-1">Driver Pay (₹)</label>
+              <input
+                id="driverPay"
+                type="number"
+                min="0"
+                step="10"
+                value="1000"
+                oninput="calculateQuote()"
+                onchange="calculateQuote()"
+                class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition"
+              />
+            </div>
+            <div>
+              <label for="marginPct" class="block text-xs font-semibold text-slate-700 mb-1">Margin (%)</label>
+              <input
+                id="marginPct"
+                type="number"
+                min="0"
+                step="1"
+                value="80"
+                oninput="calculateQuote()"
+                onchange="calculateQuote()"
+                class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Breakdown & Final Quote Card (5 cols) -->
+      <div class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+        <div class="bg-slate-900 text-white p-6">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Quote Breakdown</span>
+            <span id="quoteKmBadge" class="text-xs font-bold bg-brand-600 text-white px-2.5 py-1 rounded-full">0 km</span>
+          </div>
+          <div class="flex items-center gap-2 text-sm font-medium text-slate-200">
+            <span id="previewPickup" class="truncate max-w-[44%]">Pickup From</span>
+            <i data-lucide="arrow-right" class="w-4 h-4 text-brand-400 shrink-0"></i>
+            <span id="previewDrop" class="truncate max-w-[44%]">Drop Location</span>
+          </div>
+        </div>
+
+        <div class="p-6 space-y-4">
+          <div class="space-y-3 text-sm">
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="font-medium text-slate-700">Distance Charge</p>
+                <p class="text-xs text-slate-400" id="distanceFormulaNote">0 km × ₹15/km</p>
+              </div>
+              <span id="distanceChargeOut" class="font-semibold text-slate-900">₹0</span>
+            </div>
+
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="font-medium text-slate-700">Driver Pay</p>
+                <p class="text-xs text-slate-400">Fixed driver allowance</p>
+              </div>
+              <span id="driverPayOut" class="font-semibold text-slate-900">₹1,000</span>
+            </div>
+
+            <div class="border-t border-dashed border-slate-200 my-2"></div>
+
+            <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-100">
+              <div>
+                <p class="font-semibold text-slate-800">Total Expense</p>
+                <p class="text-xs text-slate-500">Distance Charge + Driver Pay</p>
+              </div>
+              <span id="totalExpenseOut" class="font-bold text-slate-900 text-base">₹1,000</span>
+            </div>
+
+            <div class="flex items-center justify-between px-1">
+              <div>
+                <p class="font-medium text-emerald-700">Margin (<span id="marginLabelOut">80</span>%)</p>
+                <p class="text-xs text-slate-400">Markup on Total Expense</p>
+              </div>
+              <span id="marginAmountOut" class="font-semibold text-emerald-600">+ ₹800</span>
+            </div>
+          </div>
+
+          <!-- Quote to be Given -->
+          <div class="bg-brand-50 border border-brand-200 rounded-2xl p-5 mt-4">
+            <div class="flex items-baseline justify-between gap-2">
+              <div>
+                <p class="text-xs font-bold uppercase tracking-wider text-brand-700">Quote to be Given</p>
+                <p class="text-xs text-brand-600/80 mt-0.5">Total Expense × (1 + Margin/100)</p>
+              </div>
+              <span id="finalQuoteOut" class="text-2xl sm:text-3xl font-extrabold text-brand-900 tracking-tight">₹1,800</span>
+            </div>
+          </div>
+
+          <!-- Copy Quote for Client Button -->
+          <button
+            id="copyQuoteBtn"
+            type="button"
+            onclick="copyQuoteForClient()"
+            class="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold text-sm rounded-xl shadow-sm flex items-center justify-center gap-2 transition cursor-pointer"
+          >
+            <i data-lucide="message-square-share" class="w-4 h-4"></i>
+            <span>Copy Quote for Client</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: CALCULATE DISTANCE ==================== -->
+    <section id="panelDistance" aria-labelledby="tabDistanceBtn" class="hidden grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+      <!-- Left: Map & Point Selection Mode (7 cols) -->
+      <div class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="map-pinned" class="w-5 h-5 text-brand-600"></i>
+              Interactive Map
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">Type a place & search, or click directly on the map to set Pickup and Drop points.</p>
+          </div>
+
+          <!-- Click Target Selector -->
+          <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0 self-start sm:self-auto">
+            <button
+              id="modePickupBtn"
+              type="button"
+              onclick="setMapSelectionMode('pickup')"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-emerald-600 text-white shadow-2xs"
+            >
+              Click Sets Pickup
+            </button>
+            <button
+              id="modeDropBtn"
+              type="button"
+              onclick="setMapSelectionMode('drop')"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900"
+            >
+              Click Sets Drop
+            </button>
+          </div>
+        </div>
+
+        <!-- Leaflet Map Container -->
+        <div id="mapContainer" class="rounded-xl overflow-hidden border border-slate-200"></div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 pt-1">
+          <span>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" class="underline hover:text-slate-700">OpenStreetMap</a> contributors • Routing: OSRM</span>
+          <button
+            type="button"
+            onclick="clearMapPoints()"
+            class="text-rose-600 hover:text-rose-700 font-semibold cursor-pointer"
+          >
+            Clear Points
+          </button>
+        </div>
+      </div>
+
+      <!-- Right: Pickup/Drop Inputs + Calculate Distance Action (5 cols) -->
+      <div class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="navigation" class="w-4 h-4 text-brand-600"></i>
+          Route Points
+        </h3>
+
+        <!-- Pickup Input + Locate Button -->
+        <div>
+          <label for="distPickupInput" class="block text-xs font-semibold text-slate-700 mb-1.5">Pickup Location</label>
+          <div class="flex gap-2">
+            <input
+              id="distPickupInput"
+              type="text"
+              placeholder="Enter pickup place or click map"
+              oninput="handlePointInputEdited('pickup')"
+              class="flex-grow px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition"
+            />
+            <button
+              id="locatePickupBtn"
+              type="button"
+              onclick="locatePlaceOnMap('pickup')"
+              class="px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl border border-slate-300 transition cursor-pointer shrink-0"
+              title="Find pickup on map"
+            >
+              Locate
+            </button>
+          </div>
+          <p id="pickupCoordText" class="text-[11px] text-slate-400 mt-1">Pin not placed yet</p>
+        </div>
+
+        <!-- Drop Input + Locate Button -->
+        <div>
+          <label for="distDropInput" class="block text-xs font-semibold text-slate-700 mb-1.5">Drop Location</label>
+          <div class="flex gap-2">
+            <input
+              id="distDropInput"
+              type="text"
+              placeholder="Enter drop place or click map"
+              oninput="handlePointInputEdited('drop')"
+              class="flex-grow px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition"
+            />
+            <button
+              id="locateDropBtn"
+              type="button"
+              onclick="locatePlaceOnMap('drop')"
+              class="px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl border border-slate-300 transition cursor-pointer shrink-0"
+              title="Find drop on map"
+            >
+              Locate
+            </button>
+          </div>
+          <p id="dropCoordText" class="text-[11px] text-slate-400 mt-1">Pin not placed yet</p>
+        </div>
+
+        <!-- Calculate Distance Button (Only calculates when clicked) -->
+        <button
+          id="calculateDistanceBtn"
+          type="button"
+          onclick="calculateDistanceOnClick()"
+          class="w-full py-3.5 px-4 bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-semibold text-sm rounded-xl shadow-sm flex items-center justify-center gap-2 transition cursor-pointer"
+        >
+          <i data-lucide="route" class="w-4 h-4"></i>
+          <span>Calculate Distance</span>
+        </button>
+
+        <!-- Status / Error Message -->
+        <div id="distanceStatusMsg" class="text-xs font-medium min-h-[18px] text-slate-500"></div>
+
+        <!-- Calculated Distance Result Box (Hidden until Calculate Distance is clicked) -->
+        <div id="distanceResultBox" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-800">Calculated Road Distance</span>
+            <span id="distanceDurationBadge" class="text-xs font-semibold bg-white text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full"></span>
+          </div>
+          <div class="text-3xl font-extrabold text-emerald-950">
+            <span id="calculatedKmValue">0</span> <span class="text-base font-bold text-emerald-700">km</span>
+          </div>
+          <button
+            id="useDistanceBtn"
+            type="button"
+            onclick="useDistanceInQuote()"
+            class="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm rounded-xl shadow-xs flex items-center justify-center gap-2 transition cursor-pointer"
+          >
+            <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+            <span>Use Distance in Quote</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toastBanner" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-medium border border-slate-700">
+      <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+      <span id="toastText">Done</span>
+    </div>
   </div>
 
   <script>
-    const fmt = (n) => "₹" + Math.round(n).toLocaleString("en-IN");
+    // Initialize Lucide icons
+    lucide.createIcons();
 
-    async function geocodePhoton(place) {
-      const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(place)}&limit=1`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error("Photon lookup failed");
-      const data = await res.json();
-      if (!data.features || !data.features.length) return null;
-      const feat = data.features[0];
-      const [lon, lat] = feat.geometry.coordinates;
-      const p = feat.properties || {};
-      const label = [p.name, p.city || p.district, p.state, p.country].filter(Boolean).join(", ");
-      return { lat, lon, label: label || place };
+    // Application state
+    const appState = {
+      activeTab: 'quote',
+      selectionMode: 'pickup', // 'pickup' | 'drop'
+      pickupPoint: null,     // { lat, lng, label }
+      dropPoint: null,       // { lat, lng, label }
+      lastCalculatedKm: null,
+      map: null,
+      pickupMarker: null,
+      dropMarker: null,
+      routeLine: null,
+    };
+
+    // Currency formatter
+    const formatINR = (num) => {
+      const safe = Number.isFinite(num) ? num : 0;
+      return '₹' + Math.round(safe).toLocaleString('en-IN');
+    };
+
+    // Toast notification helper (avoids alert())
+    let toastTimer = null;
+    function showToast(message) {
+      const banner = document.getElementById('toastBanner');
+      const textEl = document.getElementById('toastText');
+      textEl.textContent = message;
+      banner.classList.remove('translate-y-20', 'opacity-0');
+      banner.classList.add('translate-y-0', 'opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        banner.classList.remove('translate-y-0', 'opacity-100');
+        banner.classList.add('translate-y-20', 'opacity-0');
+      }, 2800);
     }
 
-    async function geocodeNominatim(place) {
-      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(place)}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error("Nominatim lookup failed");
-      const data = await res.json();
-      if (!data.length) return null;
-      return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon), label: data[0].display_name };
-    }
+    // Tab switching between "Quote Calculator" and "Calculate Distance"
+    function switchTab(tabName) {
+      appState.activeTab = tabName;
+      const isQuote = tabName === 'quote';
 
-    async function geocode(place) {
-      try {
-        const p = await geocodePhoton(place);
-        if (p) return p;
-      } catch (_) {}
+      const tabQuoteBtn = document.getElementById('tabQuoteBtn');
+      const tabDistanceBtn = document.getElementById('tabDistanceBtn');
+      const panelQuote = document.getElementById('panelQuote');
+      const panelDistance = document.getElementById('panelDistance');
 
-      const n = await geocodeNominatim(place);
-      if (n) return n;
+      if (isQuote) {
+        tabQuoteBtn.className = 'inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer bg-brand-600 text-white shadow-xs';
+        tabQuoteBtn.setAttribute('aria-selected', 'true');
 
-      throw new Error(`Could not find "${place}". Try adding city & state.`);
-    }
+        tabDistanceBtn.className = 'inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900 hover:bg-slate-100';
+        tabDistanceBtn.setAttribute('aria-selected', 'false');
 
-    async function fetchDistance() {
-      const pickup = document.getElementById("pickup").value.trim();
-      const drop = document.getElementById("drop").value.trim();
-      const status = document.getElementById("status");
-      const btn = document.getElementById("fetchBtn");
+        panelQuote.classList.remove('hidden');
+        panelQuote.classList.add('grid');
+        panelDistance.classList.add('hidden');
+        panelDistance.classList.remove('grid');
+      } else {
+        tabDistanceBtn.className = 'inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer bg-brand-600 text-white shadow-xs';
+        tabDistanceBtn.setAttribute('aria-selected', 'true');
 
-      if (!pickup || !drop) {
-        status.className = "status error";
-        status.textContent = "Please enter both Pickup and Drop locations.";
-        return;
+        tabQuoteBtn.className = 'inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900 hover:bg-slate-100';
+        tabQuoteBtn.setAttribute('aria-selected', 'false');
+
+        panelDistance.classList.remove('hidden');
+        panelDistance.classList.add('grid');
+        panelQuote.classList.add('hidden');
+        panelQuote.classList.remove('grid');
+
+        // Sync inputs from Quote tab if Distance tab inputs are currently empty
+        const qPickup = document.getElementById('quotePickup').value.trim();
+        const qDrop = document.getElementById('quoteDrop').value.trim();
+        const dPickup = document.getElementById('distPickupInput');
+        const dDrop = document.getElementById('distDropInput');
+        if (!dPickup.value.trim() && qPickup) dPickup.value = qPickup;
+        if (!dDrop.value.trim() && qDrop) dDrop.value = qDrop;
+
+        initLeafletMapIfNeeded();
+        setTimeout(() => {
+          if (appState.map) {
+            appState.map.invalidateSize();
+          }
+        }, 50);
       }
+    }
 
-      btn.disabled = true;
-      btn.textContent = "Fetching distance...";
-      status.className = "status";
-      status.textContent = "Finding coordinates...";
+    // Sync top route indicator pill
+    function syncRoutePill() {
+      const p = document.getElementById('quotePickup').value.trim() || document.getElementById('distPickupInput').value.trim();
+      const d = document.getElementById('quoteDrop').value.trim() || document.getElementById('distDropInput').value.trim();
+      const pillText = document.getElementById('routePillText');
+      if (p || d) {
+        pillText.textContent = `${p || 'Pickup'} → ${d || 'Drop'}`;
+      } else {
+        pillText.textContent = 'No route selected yet';
+      }
+    }
 
+    // ==================== QUOTE CALCULATOR LOGIC ====================
+    function updateQuotePreviewRoute() {
+      const p = document.getElementById('quotePickup').value.trim();
+      const d = document.getElementById('quoteDrop').value.trim();
+      document.getElementById('previewPickup').textContent = p || 'Pickup From';
+      document.getElementById('previewDrop').textContent = d || 'Drop Location';
+    }
+
+    function resetSheetDefaults() {
+      document.getElementById('ratePerKm').value = 15;
+      document.getElementById('driverPay').value = 1000;
+      document.getElementById('marginPct').value = 80;
+      calculateQuote();
+      showToast('Reset to default rates (₹15/km, ₹1,000 driver, 80% margin)');
+    }
+
+    function calculateQuote() {
       try {
-        const start = await geocode(pickup);
-        const end = await geocode(drop);
+        const km = Math.max(0, parseFloat(document.getElementById('quoteKm').value) || 0);
+        const rate = Math.max(0, parseFloat(document.getElementById('ratePerKm').value) || 0);
+        const driver = Math.max(0, parseFloat(document.getElementById('driverPay').value) || 0);
+        const margin = Math.max(0, parseFloat(document.getElementById('marginPct').value) || 0);
 
-        status.textContent = "Calculating driving distance via OSRM...";
-        const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${start.lon},${start.lat};${end.lon},${end.lat}?overview=false`;
-        const routeRes = await fetch(osrmUrl);
-        if (!routeRes.ok) throw new Error("OSRM routing service did not respond.");
-        const routeData = await routeRes.json();
+        const distanceCharge = km * rate;
+        const totalExpense = distanceCharge + driver;
+        const finalQuote = totalExpense * (1 + margin / 100);
+        const marginAmount = finalQuote - totalExpense;
 
-        if (routeData.code !== "Ok" || !routeData.routes || !routeData.routes.length) {
-          throw new Error("No driving route found between these two locations.");
-        }
+        document.getElementById('quoteKmBadge').textContent = `${km} km`;
+        document.getElementById('distanceFormulaNote').textContent = `${km} km × ₹${rate}/km`;
+        document.getElementById('marginLabelOut').textContent = margin;
 
-        const km = Number((routeData.routes[0].distance / 1000).toFixed(1));
-        const kmInput = document.getElementById("km");
-        kmInput.value = km;
-        kmInput.dispatchEvent(new Event("input", { bubbles: true }));
-        calculate();
-
-        status.className = "status success";
-        status.textContent = `Updated: ${km} km (${start.label.split(",")[0]} → ${end.label.split(",")[0]})`;
+        document.getElementById('distanceChargeOut').textContent = formatINR(distanceCharge);
+        document.getElementById('driverPayOut').textContent = formatINR(driver);
+        document.getElementById('totalExpenseOut').textContent = formatINR(totalExpense);
+        document.getElementById('marginAmountOut').textContent = `+ ${formatINR(marginAmount)}`;
+        document.getElementById('finalQuoteOut').textContent = formatINR(finalQuote);
       } catch (err) {
-        status.className = "status error";
-        status.textContent = (err && err.message) ? `${err.message} You can type km manually.` : "Could not auto-fetch distance. Type km manually.";
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Auto-Fetch Road Distance";
+        console.error('Quote calculation error:', err);
       }
     }
 
-    function calculate() {
-      const km = parseFloat(document.getElementById("km").value) || 0;
-      const rate = parseFloat(document.getElementById("rate").value) || 0;
-      const driver = parseFloat(document.getElementById("driver").value) || 0;
-      const margin = parseFloat(document.getElementById("margin").value) || 0;
+    function copyQuoteForClient() {
+      const pickup = document.getElementById('quotePickup').value.trim() || 'Pickup Location';
+      const drop = document.getElementById('quoteDrop').value.trim() || 'Drop Location';
+      const km = parseFloat(document.getElementById('quoteKm').value) || 0;
+      const quoteText = document.getElementById('finalQuoteOut').textContent;
 
-      const distCost = km * rate;
-      const totalExp = distCost + driver;
-      const quote = totalExp * (1 + margin / 100);
+      const summary = [
+        '🚖 *Ride Quote Estimate*',
+        `• *Pickup:* ${pickup}`,
+        `• *Drop:* ${drop}`,
+        `• *Distance:* ${km} km`,
+        `• *Quote to be Given:* ${quoteText}`,
+        '',
+        'Reply to confirm your ride!'
+      ].join('\n');
 
-      document.getElementById("distCharge").textContent = fmt(distCost);
-      document.getElementById("driverCharge").textContent = fmt(driver);
-      document.getElementById("totalExpense").textContent = fmt(totalExp);
-      document.getElementById("finalQuote").textContent = fmt(quote);
+      const ta = document.createElement('textarea');
+      ta.value = summary;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+
+      try {
+        document.execCommand('copy');
+        showToast('WhatsApp quote copied to clipboard!');
+      } catch (e) {
+        showToast('Could not copy automatically. Please copy manually.');
+      } finally {
+        document.body.removeChild(ta);
+      }
     }
 
-    function openGoogleMaps() {
-      const pickup = encodeURIComponent(document.getElementById("pickup").value.trim());
-      const drop = encodeURIComponent(document.getElementById("drop").value.trim());
-      const url = pickup && drop
-        ? `https://www.google.com/maps/dir/?api=1&origin=${pickup}&destination=${drop}&travelmode=driving`
-        : "https://www.google.com/maps";
-      window.open(url, "_blank");
+    // ==================== CALCULATE DISTANCE & LEAFLET MAP LOGIC ====================
+    // Note: Distance is NEVER computed automatically on typing or panning.
+    // It only calculates when the user explicitly clicks "Calculate Distance".
+    function hideCalculatedResult() {
+      appState.lastCalculatedKm = null;
+      document.getElementById('distanceResultBox').classList.add('hidden');
+      if (appState.routeLine && appState.map) {
+        appState.map.removeLayer(appState.routeLine);
+        appState.routeLine = null;
+      }
     }
 
-    function copyQuote() {
-      const pickup = document.getElementById("pickup").value.trim() || "Pickup Point";
-      const drop = document.getElementById("drop").value.trim() || "Drop Point";
-      const km = document.getElementById("km").value || "0";
-      const quote = document.getElementById("finalQuote").textContent;
+    function setMapSelectionMode(mode) {
+      appState.selectionMode = mode;
+      const pickupBtn = document.getElementById('modePickupBtn');
+      const dropBtn = document.getElementById('modeDropBtn');
+      if (mode === 'pickup') {
+        pickupBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-emerald-600 text-white shadow-2xs';
+        dropBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900';
+      } else {
+        dropBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-rose-600 text-white shadow-2xs';
+        pickupBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900';
+      }
+    }
 
-      const msg = `🚖 *Ride Quote Estimate*\n• *From:* ${pickup}\n• *To:* ${drop}\n• *Est. Distance:* ${km} km\n• *Total Fare:* ${quote}\n\nReply to confirm your booking!`;
-      navigator.clipboard.writeText(msg).then(() => {
-        const cs = document.getElementById("copyStatus");
-        cs.className = "status success";
-        cs.textContent = "Copied! Ready to paste in WhatsApp.";
-        setTimeout(() => (cs.textContent = ""), 3000);
+    function initLeafletMapIfNeeded() {
+      if (appState.map || typeof L === 'undefined') return;
+
+      // Default center around Patna, Bihar, India
+      const map = L.map('mapContainer').setView([25.5941, 85.1376], 11);
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+
+      // Clicking the map sets Pickup or Drop point without auto-calculating distance
+      map.on('click', (e) => {
+        const { lat, lng } = e.latlng;
+        placePointOnMap(appState.selectionMode, lat, lng, null);
+        // Automatically toggle to the other point after placing Pickup so the user can easily click Drop next
+        if (appState.selectionMode === 'pickup' && !appState.dropPoint) {
+          setMapSelectionMode('drop');
+        }
+      });
+
+      appState.map = map;
+    }
+
+    function createColoredPin(colorHex) {
+      return L.divIcon({
+        className: 'custom-map-pin',
+        html: `<div style="width:18px;height:18px;border-radius:9999px;background:${colorHex};border:3px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.35);"></div>`,
+        iconSize: [18, 18],
+        iconAnchor: [9, 9],
       });
     }
 
-    calculate();
+    function placePointOnMap(type, lat, lng, labelText) {
+      initLeafletMapIfNeeded();
+      if (!appState.map) return;
+
+      const roundedLat = Number(lat.toFixed(5));
+      const roundedLng = Number(lng.toFixed(5));
+      const inputEl = document.getElementById(type === 'pickup' ? 'distPickupInput' : 'distDropInput');
+      const coordEl = document.getElementById(type === 'pickup' ? 'pickupCoordText' : 'dropCoordText');
+
+      const finalLabel = labelText || inputEl.value.trim() || `${roundedLat}, ${roundedLng}`;
+      if (!inputEl.value.trim() || labelText) {
+        inputEl.value = finalLabel;
+      }
+
+      coordEl.textContent = `Selected: ${roundedLat}, ${roundedLng}`;
+      coordEl.className = 'text-[11px] text-emerald-700 font-medium mt-1';
+
+      if (type === 'pickup') {
+        appState.pickupPoint = { lat: roundedLat, lng: roundedLng, label: inputEl.value.trim() };
+        if (appState.pickupMarker) {
+          appState.pickupMarker.setLatLng([roundedLat, roundedLng]);
+        } else {
+          appState.pickupMarker = L.marker([roundedLat, roundedLng], { icon: createColoredPin('#059669') })
+            .addTo(appState.map)
+            .bindPopup('Pickup');
+        }
+      } else {
+        appState.dropPoint = { lat: roundedLat, lng: roundedLng, label: inputEl.value.trim() };
+        if (appState.dropMarker) {
+          appState.dropMarker.setLatLng([roundedLat, roundedLng]);
+        } else {
+          appState.dropMarker = L.marker([roundedLat, roundedLng], { icon: createColoredPin('#e11d48') })
+            .addTo(appState.map)
+            .bindPopup('Drop');
+        }
+      }
+
+      // Fit map view cleanly when both points exist
+      if (appState.pickupPoint && appState.dropPoint) {
+        const bounds = L.latLngBounds(
+          [appState.pickupPoint.lat, appState.pickupPoint.lng],
+          [appState.dropPoint.lat, appState.dropPoint.lng]
+        );
+        appState.map.fitBounds(bounds, { padding: [36, 36] });
+      } else {
+        appState.map.setView([roundedLat, roundedLng], Math.max(appState.map.getZoom(), 12));
+      }
+
+      syncRoutePill();
+      hideCalculatedResult();
+    }
+
+    function handlePointInputEdited(type) {
+      // If user edits the text manually, clear stale coordinates until located or map-clicked
+      if (type === 'pickup' && appState.pickupPoint) {
+        appState.pickupPoint.label = document.getElementById('distPickupInput').value.trim();
+      } else if (type === 'drop' && appState.dropPoint) {
+        appState.dropPoint.label = document.getElementById('distDropInput').value.trim();
+      }
+      syncRoutePill();
+      hideCalculatedResult();
+    }
+
+    function clearMapPoints() {
+      appState.pickupPoint = null;
+      appState.dropPoint = null;
+      document.getElementById('distPickupInput').value = '';
+      document.getElementById('distDropInput').value = '';
+      document.getElementById('pickupCoordText').textContent = 'Pin not placed yet';
+      document.getElementById('pickupCoordText').className = 'text-[11px] text-slate-400 mt-1';
+      document.getElementById('dropCoordText').textContent = 'Pin not placed yet';
+      document.getElementById('dropCoordText').className = 'text-[11px] text-slate-400 mt-1';
+      document.getElementById('distanceStatusMsg').textContent = '';
+
+      if (appState.map) {
+        if (appState.pickupMarker) { appState.map.removeLayer(appState.pickupMarker); appState.pickupMarker = null; }
+        if (appState.dropMarker) { appState.map.removeLayer(appState.dropMarker); appState.dropMarker = null; }
+      }
+      setMapSelectionMode('pickup');
+      hideCalculatedResult();
+      syncRoutePill();
+    }
+
+    // Geocoding helper using Photon with Nominatim fallback
+    async function geocodePlace(query) {
+      try {
+        const photonRes = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=1`);
+        if (photonRes.ok) {
+          const photonData = await photonRes.json();
+          if (photonData.features && photonData.features.length > 0) {
+            const feat = photonData.features[0];
+            const [lon, lat] = feat.geometry.coordinates;
+            const p = feat.properties || {};
+            const shortName = [p.name, p.city || p.district || p.state].filter(Boolean).join(', ');
+            return { lat, lng: lon, label: shortName || query };
+          }
+        }
+      } catch (_) {
+        // Fallback to Nominatim below
+      }
+
+      const nomRes = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`);
+      if (!nomRes.ok) throw new Error('Geocoding lookup failed');
+      const nomData = await nomRes.json();
+      if (!nomData || nomData.length === 0) {
+        throw new Error(`Could not find "${query}" on the map.`);
+      }
+      return {
+        lat: parseFloat(nomData[0].lat),
+        lng: parseFloat(nomData[0].lon),
+        label: nomData[0].display_name.split(',').slice(0, 2).join(',').trim() || query,
+      };
+    }
+
+    async function locatePlaceOnMap(type) {
+      const inputEl = document.getElementById(type === 'pickup' ? 'distPickupInput' : 'distDropInput');
+      const statusEl = document.getElementById('distanceStatusMsg');
+      const query = inputEl.value.trim();
+
+      if (!query) {
+        statusEl.className = 'text-xs font-medium min-h-[18px] text-rose-600';
+        statusEl.textContent = `Enter a ${type === 'pickup' ? 'pickup' : 'drop'} place name first, or click directly on the map.`;
+        return;
+      }
+
+      statusEl.className = 'text-xs font-medium min-h-[18px] text-slate-600';
+      statusEl.textContent = `Locating "${query}" on map...`;
+
+      try {
+        const found = await geocodePlace(query);
+        placePointOnMap(type, found.lat, found.lng, found.label);
+        statusEl.className = 'text-xs font-medium min-h-[18px] text-emerald-700';
+        statusEl.textContent = `${type === 'pickup' ? 'Pickup' : 'Drop'} pin placed at ${found.label}.`;
+      } catch (err) {
+        statusEl.className = 'text-xs font-medium min-h-[18px] text-rose-600';
+        statusEl.textContent = err.message || 'Location not found. Try clicking the map instead.';
+      }
+    }
+
+    // Triggered ONLY when user clicks "Calculate Distance"
+    async function calculateDistanceOnClick() {
+      const pickupText = document.getElementById('distPickupInput').value.trim();
+      const dropText = document.getElementById('distDropInput').value.trim();
+      const statusEl = document.getElementById('distanceStatusMsg');
+      const calcBtn = document.getElementById('calculateDistanceBtn');
+
+      if (!appState.pickupPoint && !pickupText) {
+        statusEl.className = 'text-xs font-medium min-h-[18px] text-rose-600';
+        statusEl.textContent = 'Please enter a pickup location or click a pickup point on the map.';
+        return;
+      }
+      if (!appState.dropPoint && !dropText) {
+        statusEl.className = 'text-xs font-medium min-h-[18px] text-rose-600';
+        statusEl.textContent = 'Please enter a drop location or click a drop point on the map.';
+        return;
+      }
+
+      calcBtn.disabled = true;
+      calcBtn.classList.add('opacity-70');
+      statusEl.className = 'text-xs font-medium min-h-[18px] text-slate-600';
+      statusEl.textContent = 'Resolving points & calculating driving distance...';
+
+      try {
+        // Resolve pickup coordinates if user typed a place without clicking Locate/Map
+        if (!appState.pickupPoint && pickupText) {
+          const pFound = await geocodePlace(pickupText);
+          placePointOnMap('pickup', pFound.lat, pFound.lng, pFound.label);
+        }
+
+        // Resolve drop coordinates if user typed a place without clicking Locate/Map
+        if (!appState.dropPoint && dropText) {
+          const dFound = await geocodePlace(dropText);
+          placePointOnMap('drop', dFound.lat, dFound.lng, dFound.label);
+        }
+
+        const p = appState.pickupPoint;
+        const d = appState.dropPoint;
+        if (!p || !d) throw new Error('Both pickup and drop points are required.');
+
+        const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${p.lng},${p.lat};${d.lng},${d.lat}?overview=full&geometries=geojson`;
+        const routeRes = await fetch(osrmUrl);
+        if (!routeRes.ok) throw new Error('Routing service did not respond.');
+
+        const routeData = await routeRes.json();
+        if (routeData.code !== 'Ok' || !routeData.routes || routeData.routes.length === 0) {
+          throw new Error('Could not find a driving route between these two points.');
+        }
+
+        const route = routeData.routes[0];
+        const km = Number((route.distance / 1000).toFixed(1));
+        const minutes = Math.round(route.duration / 60);
+
+        // Draw route line on Leaflet map
+        if (appState.map && route.geometry && route.geometry.coordinates) {
+          if (appState.routeLine) {
+            appState.map.removeLayer(appState.routeLine);
+          }
+          const latLngs = route.geometry.coordinates.map(([lon, lat]) => [lat, lon]);
+          appState.routeLine = L.polyline(latLngs, { color: '#4f46e5', weight: 5, opacity: 0.85 }).addTo(appState.map);
+          appState.map.fitBounds(appState.routeLine.getBounds(), { padding: [36, 36] });
+        }
+
+        appState.lastCalculatedKm = km;
+        document.getElementById('calculatedKmValue').textContent = km;
+        document.getElementById('distanceDurationBadge').textContent = minutes > 0 ? `~${minutes} min drive` : 'Driving route';
+        document.getElementById('distanceResultBox').classList.remove('hidden');
+
+        statusEl.className = 'text-xs font-medium min-h-[18px] text-emerald-700';
+        statusEl.textContent = `Distance calculated: ${km} km.`;
+      } catch (err) {
+        statusEl.className = 'text-xs font-medium min-h-[18px] text-rose-600';
+        statusEl.textContent = err.message || 'Unable to calculate distance right now.';
+      } finally {
+        calcBtn.disabled = false;
+        calcBtn.classList.remove('opacity-70');
+      }
+    }
+
+    function useDistanceInQuote() {
+      if (appState.lastCalculatedKm === null || appState.lastCalculatedKm === undefined) return;
+
+      const pickupVal = document.getElementById('distPickupInput').value.trim();
+      const dropVal = document.getElementById('distDropInput').value.trim();
+
+      if (pickupVal) document.getElementById('quotePickup').value = pickupVal;
+      if (dropVal) document.getElementById('quoteDrop').value = dropVal;
+
+      const kmInput = document.getElementById('quoteKm');
+      kmInput.value = appState.lastCalculatedKm;
+      kmInput.dispatchEvent(new Event('input', { bubbles: true }));
+
+      updateQuotePreviewRoute();
+      calculateQuote();
+      syncRoutePill();
+      switchTab('quote');
+      showToast(`Applied ${appState.lastCalculatedKm} km to Quote Calculator`);
+    }
+
+    // Initial calculation on load
+    window.addEventListener('DOMContentLoaded', () => {
+      calculateQuote();
+    });
   </script>
 </body>
 </html>
