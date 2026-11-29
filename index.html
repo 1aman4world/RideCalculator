@@ -75,21 +75,21 @@
     <div class="group">
       <label for="km">4. Base Kilometers (Auto-filled or Manual)</label>
       <input id="km" type="number" min="0" step="0.1" placeholder="0" oninput="calculate()" onchange="calculate()" />
-      <div id="rateTierNote" class="hint">Billable: 0 km &bull; Rate: Rs. 25/km (&lt; 800 billable km) &bull; Rs. 24/km for 800+ km</div>
+      <div id="rateTierNote" class="hint">Billable: 0 km &bull; Rate: Rs. 22/km (&lt; 300 billable km) &bull; Rs. 20/km for 300+ km</div>
     </div>
 
     <button class="btn-secondary" onclick="openGoogleMaps()">Verify Route on Google Maps &#8599;</button>
 
     <details>
-      <summary>Customize Rates (Default: Rs. 25/km, Rs. 24/km 800+ km, Rs. 1,000 Driver)</summary>
+      <summary>Customize Rates (Default: Rs. 22/km &lt;300 km, Rs. 20/km 300+ km, Rs. 1,000 Driver)</summary>
       <div class="rates-grid">
         <div>
-          <label for="rateUnder800">Rate &lt;800km (Rs.)</label>
-          <input id="rateUnder800" type="number" value="25" oninput="calculate()" onchange="calculate()" />
+          <label for="rateUnder300">Rate &lt;300km (Rs.)</label>
+          <input id="rateUnder300" type="number" value="22" oninput="calculate()" onchange="calculate()" />
         </div>
         <div>
-          <label for="rate800Plus">Rate 800+km (Rs.)</label>
-          <input id="rate800Plus" type="number" value="24" oninput="calculate()" onchange="calculate()" />
+          <label for="rate300Plus">Rate 300+km (Rs.)</label>
+          <input id="rate300Plus" type="number" value="20" oninput="calculate()" onchange="calculate()" />
         </div>
         <div>
           <label for="driver">Driver Pay (Rs.)</label>
@@ -100,7 +100,7 @@
 
     <div class="summary">
       <div class="line"><span>Billable Kilometers:</span><span id="billableKmDisplay">0 km</span></div>
-      <div class="line"><span id="distLabel">Distance Charge (0 km x Rs. 25):</span><span id="distCharge">Rs. 0</span></div>
+      <div class="line"><span id="distLabel">Distance Charge (0 km x Rs. 22):</span><span id="distCharge">Rs. 0</span></div>
       <div class="line"><span>Driver Pay:</span><span id="driverCharge">Rs. 1,000</span></div>
       <div class="line total"><span>Quote to be Given:</span><span id="finalQuote">Rs. 1,000</span></div>
     </div>
@@ -203,9 +203,9 @@
       const multiplier = tripType === "one_way" ? 2 : 1;
       const billableKm = fmtKm(baseKm * multiplier);
 
-      const rateUnder800 = parseFloat(document.getElementById("rateUnder800").value) || 0;
-      const rate800Plus = parseFloat(document.getElementById("rate800Plus").value) || 0;
-      const activeRate = billableKm >= 800 ? rate800Plus : rateUnder800;
+      const rateUnder300 = parseFloat(document.getElementById("rateUnder300").value) || 0;
+      const rate300Plus = parseFloat(document.getElementById("rate300Plus").value) || 0;
+      const activeRate = billableKm >= 300 ? rate300Plus : rateUnder300;
       const driver = parseFloat(document.getElementById("driver").value) || 0;
 
       const distCost = billableKm * activeRate;
@@ -213,9 +213,9 @@
 
       document.getElementById("billableKmDisplay").textContent = `${billableKm} km${tripType === "one_way" ? ` (${fmtKm(baseKm)} x 2)` : ""}`;
       document.getElementById("distLabel").textContent = `Distance Charge (${billableKm} km x Rs. ${activeRate}):`;
-      document.getElementById("rateTierNote").textContent = billableKm >= 800
-        ? `800+ km tier active (${billableKm} billable km): Rs. ${rate800Plus}/km applied`
-        : `Standard tier active (${billableKm} billable km): Rs. ${rateUnder800}/km (Rs. ${rate800Plus}/km for 800+ billable km)`;
+      document.getElementById("rateTierNote").textContent = billableKm >= 300
+        ? `300+ km tier active (${billableKm} billable km): Rs. ${rate300Plus}/km applied`
+        : `Standard tier active (${billableKm} billable km): Rs. ${rateUnder300}/km (Rs. ${rate300Plus}/km for 300+ billable km)`;
       document.getElementById("distCharge").textContent = fmt(distCost);
       document.getElementById("driverCharge").textContent = fmt(driver);
       document.getElementById("finalQuote").textContent = fmt(quote);
